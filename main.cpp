@@ -106,8 +106,8 @@ HWND Static(HWND p,const wstring& t,int id,int x,int y,int w,int h,HFONT f){
 void Markdown(HDC dc,int i,int x0,int width,int top,bool mk){
   const wstring& s=now.t[i]; int y=top; bool code=false; size_t p=0; SetBkMode(dc,TRANSPARENT);
   while(p<=s.size()){
-    size_t e=s.find(L'\n',p); if(e==wstring::npos) e=s.size();
-    wstring l=s.substr(p,e-p); p=e+1; if(!l.empty()&&l.back()==L'\r') l.pop_back();
+    size_t e=s.find(L"\r\n",p); if(e==wstring::npos) e=s.size();
+    wstring l=s.substr(p,e-p); p=e+2; for(size_t k=l.size();k--;) if(l[k]==L'\r'||l[k]==L'\n') l.erase(k,1);
     if(l.rfind(L"```",0)==0){ code=!code; continue; }
     LOGFONTW base=S.font; int x=x0; size_t n=0; wstring pre;
     if(!code){
@@ -119,7 +119,7 @@ void Markdown(HDC dc,int i,int x0,int width,int top,bool mk){
       else if(r.rfind(L"- [x] ",0)==0){ pre=L"[x] "; l=r.substr(6); }
       else if(r.rfind(L"- ",0)==0||r.rfind(L"* ",0)==0||r.rfind(L"+ ",0)==0){ pre=L"* "; l=r.substr(2); }
       else if(r.rfind(L">",0)==0){ pre=L"| "; l=r.substr(1); }
-      x+=(int)ind*10;
+      if(!pre.empty()) x+=(int)ind*10;
     }
     int lh=abs(base.lfHeight)*13/10, start=x; bool b=false,it=false,st=false,mono=code;
     auto put=[&](const wstring& t,const wstring* url){
