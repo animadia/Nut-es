@@ -15,7 +15,7 @@
 #pragma comment(lib,"gdiplus.lib")
 using std::wstring;
 
-struct State { int panes=1, locked=0; COLORREF fg=RGB(240,240,240), bg=RGB(25,28,36), pen=RGB(255,210,60); LOGFONTW font={}; int alpha=255; } S;
+struct State { int panes=1, locked=0; COLORREF fg=RGB(240,240,240), bg=RGB(25,28,36), pen=RGB(255,210,60); LOGFONTW font={}; int alpha=255; COLORREF link=RGB(255,255,255); } S;
 struct Snap { wstring t[3]; std::vector<POINT> k[3]; } now;
 std::vector<Snap> un, re;
 HWND win, bar, ed[3], modeBtn; HFONT font, ui; HBRUSH brush, solid;
@@ -127,7 +127,7 @@ void Markdown(HDC dc,int i,int x0,int width,int top,bool mk){
       if(mono) wcscpy_s(f.lfFaceName,L"Consolas");
       HFONT h=CreateFontIndirectW(&f); HGDIOBJ o=SelectObject(dc,h); SIZE z; GetTextExtentPoint32W(dc,t.c_str(),(int)t.size(),&z);
       if(x+z.cx>x0+width&&x>start){ x=start; y+=lh; }
-      SetTextColor(dc,url?S.pen:S.fg);
+      SetTextColor(dc,url?S.link:S.fg);
       if(url&&mk){
         RECT a; SystemParametersInfoW(SPI_GETWORKAREA,0,&a,0);
         HWND lw=CreateWindowExW(WS_EX_TOOLWINDOW,L"WN",L"",WS_POPUP|WS_VISIBLE,a.left+x,a.top+y,z.cx,z.cy,FindWindowW(L"Progman",0),0,0,0);
@@ -193,8 +193,8 @@ void Build(){
     Static(bar,L"[ BUKA ]",1,0,0,86,20,ui);
   } else {
     win=CreateWindowExW(WS_EX_TOOLWINDOW,L"WN",L"",WS_POPUP|WS_CLIPCHILDREN,a.left,a.top,W,H,desk,0,0,0);
-    const wchar_t* t[]={L"[Kunci]",L"[Ketik]",L"[Undo]",L"[Redo]",L"[Link]",L"[Gambar]",L"[-Gbr]",L"[Split-]",L"[Split+]",L"[Font]",L"[Teks]",L"[Latar]",L"[Pena]",L"[BG-]",L"[BG+]",L"[Keluar]"};
-    int x=8; for(int i=0;i<16;i++){ int w=(int)wcslen(t[i])*9+8; HWND c=Static(win,i==1?(mode==0?L"[Ketik]":mode==1?L"[Coret]":L"[Hapus]"):t[i],i+1,x,8,w,20,ui); if(i==1) modeBtn=c; x+=w+4; }
+    const wchar_t* t[]={L"[Kunci]",L"[Ketik]",L"[Undo]",L"[Redo]",L"[Link]",L"[Gambar]",L"[-Gbr]",L"[Split-]",L"[Split+]",L"[Font]",L"[Teks]",L"[Latar]",L"[Pena]",L"[BG-]",L"[BG+]",L"[Keluar]",L"[W.Link]"};
+    int x=8; for(int i=0;i<17;i++){ int w=(int)wcslen(t[i])*9+8; HWND c=Static(win,i==1?(mode==0?L"[Ketik]":mode==1?L"[Coret]":L"[Hapus]"):t[i],i+1,x,8,w,20,ui); if(i==1) modeBtn=c; x+=w+4; }
   }
   for(int i=0;i<3;i++){
     ed[i]=CreateWindowW(L"EDIT",L"",WS_CHILD|ES_MULTILINE|ES_AUTOVSCROLL|ES_WANTRETURN,0,0,0,0,win,(HMENU)(INT_PTR)(100+i),0,0);
@@ -238,6 +238,7 @@ void Command(int id){
   if(id==11) Color(S.fg);
   if(id==12&&Color(S.bg)) MakeBg();
   if(id==13) Color(S.pen);
+  if(id==17) Color(S.link);
   if(id==14||id==15){ S.alpha=max(0,min(255,S.alpha+(id==14?-32:32))); MakeBg(); }
   if(id==16){ Commit(); PostQuitMessage(0); return; }
   Save(); Layout(); for(HWND e:ed) InvalidateRect(e,0,TRUE);
@@ -253,7 +254,7 @@ LRESULT CALLBACK Proc(HWND h,UINT m,WPARAM w,LPARAM l){
     return 0; }
   case WM_TIMER: KillTimer(h,1); Commit(); return 0;
   case WM_CTLCOLOREDIT:{ POINT p={0,0}; MapWindowPoints((HWND)l,win,&p,1); SetBrushOrgEx((HDC)w,-p.x,-p.y,0); SetTextColor((HDC)w,S.fg); SetBkMode((HDC)w,TRANSPARENT); return (LRESULT)brush; }
-  case WM_CTLCOLORSTATIC:{ int id=GetDlgCtrlID((HWND)l); if(id>=100&&id<103) return Proc(h,WM_CTLCOLOREDIT,w,l); SetTextColor((HDC)w,id>=200?S.pen:S.fg); SetBkColor((HDC)w,S.bg); return (LRESULT)solid; }
+  case WM_CTLCOLORSTATIC:{ int id=GetDlgCtrlID((HWND)l); if(id>=100&&id<103) return Proc(h,WM_CTLCOLOREDIT,w,l); if(id>=200){ Proc(h,WM_CTLCOLOREDIT,w,l); SetTextColor((HDC)w,S.link); return (LRESULT)brush; } SetTextColor((HDC)w,S.fg); SetBkColor((HDC)w,S.bg); return (LRESULT)solid; }
   case WM_ERASEBKGND: if(h==win){ Paint((HDC)w,false); return 1; } break;
   case WM_WINDOWPOSCHANGING: if(h==win&&!S.locked&&IsWindowVisible(h)) ((WINDOWPOS*)l)->flags|=SWP_NOZORDER; break;
   case WM_DISPLAYCHANGE: if(h==bar||(!S.locked&&h==win)) Rebuild(); break;
